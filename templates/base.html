@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" data-theme="dark" data-homebg="video">
 <head>
   <meta charset="utf-8">
   <meta name="viewport"
@@ -21,11 +21,30 @@
           else if (mins >= 1260 || mins < 330) theme = 'dark';
           else theme = 'gray';
         }
-        document.documentElement.dataset.theme = theme;
-        if (s.fontSize) document.documentElement.dataset.fontSize = s.fontSize;
-        if (s.largeControls) document.documentElement.dataset.largeControls = 'true';
-        if (s.highContrast) document.documentElement.dataset.contrast = 'high';
-        document.documentElement.dataset.uiMode = s.uiMode || 'advanced';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', theme);
+        if (s.fontSize) root.setAttribute('data-font-size', s.fontSize);
+        if (s.largeControls) root.setAttribute('data-large-controls', 'true');
+        if (s.highContrast) root.setAttribute('data-contrast', 'high');
+        root.setAttribute('data-ui-mode', s.uiMode || 'advanced');
+        root.setAttribute('data-homebg', s.homeBg || 'video');
+        var bright = typeof s.homeBgBrightness === 'number' ? s.homeBgBrightness : 30;
+        var inten = bright / 100;
+        root.style.setProperty('--home-bg-intensity', inten);
+        root.style.setProperty('--home-bg-overlay', 1 - inten);
+        root.style.setProperty('--home-bg-accent', (1 - inten) * 0.25);
+
+        if ((s.homeBg || 'video') === 'photo') {
+          var addPhoto = function () {
+            if (!document.body || document.querySelector('.bg-photo')) return;
+            var div = document.createElement('div');
+            div.className = 'bg-photo';
+            div.setAttribute('aria-hidden', 'true');
+            document.body.insertBefore(div, document.body.firstChild);
+          };
+          if (document.body) addPhoto();
+          else document.addEventListener('DOMContentLoaded', addPhoto, { once: true });
+        }
       } catch (e) {}
     })();
   </script>
@@ -157,6 +176,28 @@
         <button type="button" class="btn btn-outline" data-size-set="1.2">1.2x</button>
         <button type="button" class="btn btn-outline" data-size-set="1.5">1.5x</button>
         <button type="button" class="btn btn-outline" data-size-set="2">2x</button>
+      </div>
+      <div class="settings-slider-wrap">
+        <label class="settings-slider-label" for="set-font-slider">
+          <span>Плавно</span>
+          <span><span id="font-slider-value">1.00</span>x</span>
+        </label>
+        <input type="range" id="set-font-slider" min="1" max="2" step="0.05" value="1" class="settings-slider">
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <span class="settings-label">Фон главной страницы</span>
+      <div class="settings-options">
+        <button type="button" class="btn btn-outline" data-homebg-set="video">Видео</button>
+        <button type="button" class="btn btn-outline" data-homebg-set="photo">Статичное фото</button>
+      </div>
+      <div class="settings-slider-wrap">
+        <label class="settings-slider-label" for="set-homebg-brightness">
+          <span>Яркость</span>
+          <span><span id="homebg-brightness-value">30</span>%</span>
+        </label>
+        <input type="range" id="set-homebg-brightness" min="0" max="100" step="1" value="30" class="settings-slider">
       </div>
     </div>
 

@@ -227,12 +227,24 @@
   <script src="{{ url_for('static', filename='js/calls_list.js') }}"></script>
   <script>
     (function () {
-      const bg = document.getElementById("home-bg-video");
-      if (bg) {
-        bg.playbackRate = 0.5;
-        bg.addEventListener("play", () => { bg.playbackRate = 0.5; });
-        bg.addEventListener("loadedmetadata", () => { bg.playbackRate = 0.5; });
+      const video = document.getElementById("home-bg-video");
+      if (!video) return;
+      const TARGET_RATE = 0.033;
+      function applyRate() {
+        try {
+          video.defaultPlaybackRate = TARGET_RATE;
+          video.playbackRate = TARGET_RATE;
+        } catch (e) {}
       }
+      video.addEventListener("loadedmetadata", applyRate);
+      video.addEventListener("play", applyRate);
+      video.addEventListener("playing", applyRate);
+      video.addEventListener("ratechange", () => {
+        if (Math.abs(video.playbackRate - TARGET_RATE) > 0.001) {
+          applyRate();
+        }
+      });
+      applyRate();
     })();
   </script>
 {% endblock %}
