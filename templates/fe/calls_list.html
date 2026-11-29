@@ -197,8 +197,8 @@
     (function () {
       const video = document.getElementById("home-bg-video");
       if (!video) return;
-      // Ролик ~38 секунд растягиваем примерно на 2 минуты (rate ~0.32)
-      const TARGET_RATE = 0.32;
+      // Ролик ~20 секунд растягиваем на ~2 минуты (rate 20/120 = 0.17)
+      const TARGET_RATE = 0.17;
       function applyRate() {
         try {
           video.defaultPlaybackRate = TARGET_RATE;
