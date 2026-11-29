@@ -1,34 +1,34 @@
-{% extends "fe/base.html" %}
-{% from "fe/_icons.html" import icon_pin, icon_ambulance, icon_route, icon_user %}
-{% block title %}Действия по вызову #{{ call.number }}{% endblock %}
-
-{% block css %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/map_action.css') }}">
-{% endblock %}
-
-{% block content %}
-  <div class="map-action-page">
-    <a href="javascript:history.back()" class="btn btn-outline btn-back">← Вернуться обратно</a>
-
-    <h1 class="page-title">Вызов #{{ call.number }}</h1>
-    <p class="map-action-patient">{{ call.patient_name }}</p>
-    <p class="map-action-address">{{ icon_pin() }} {{ call.address }}</p>
-    {% if call.distance_km is not none %}
-      <p class="map-action-distance">{{ icon_ambulance() }} {{ call.distance_km }} км от подстанции</p>
-    {% endif %}
-
-    <div class="map-action-buttons">
-      <a href="/fe/map/route/{{ call.id }}" class="btn btn-primary btn-block">
-        {{ icon_route() }} Построить маршрут
-      </a>
-
-      <a href="/fe/patient/{{ call.patient_id }}" class="btn btn-secondary btn-block">
-        {{ icon_user() }} Данные о пациенте
-      </a>
-
-      <a href="javascript:history.back()" class="btn btn-outline btn-block">
-        ← Вернуться обратно
-      </a>
-    </div>
-  </div>
+{% extends "fe/base.html" %}
+{% from "fe/_icons.html" import icon_pin, icon_ambulance, icon_route, icon_user %}
+{% block title %}Действия по вызову #{{ call.number }}{% endblock %}
+
+{% block css %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/map_action.css') }}">
+{% endblock %}
+
+{% block content %}
+  <div class="map-action-page">
+    <a href="javascript:history.back()" class="btn btn-outline btn-back">← Вернуться обратно</a>
+
+    <h1 class="page-title">Вызов #{{ call.number }}</h1>
+    <p class="map-action-patient">{{ call.patient_name }}</p>
+    <p class="map-action-address">{{ icon_pin() }} {{ call.address }}</p>
+    {% if call.distance_km is not none %}
+      <p class="map-action-distance">{{ icon_ambulance() }} {{ call.distance_km }} км от подстанции</p>
+    {% endif %}
+
+    <div class="map-action-buttons">
+      <a href="{{ url_for('fe.map_route', call_id=call.id) }}" class="btn btn-primary btn-block">
+        {{ icon_route() }} Построить маршрут
+      </a>
+
+      <a href="{{ url_for('fe.patient_card', patient_id=call.patient_id) }}" class="btn btn-secondary btn-block">
+        {{ icon_user() }} Данные о пациенте
+      </a>
+
+      <a href="javascript:history.back()" class="btn btn-outline btn-block">
+        ← Вернуться обратно
+      </a>
+    </div>
+  </div>
 {% endblock %}

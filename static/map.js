@@ -36,7 +36,7 @@
         map.setView([lat, lon], zoom);
 
         var layer = L.tileLayer(
-          mapEl.getAttribute("data-tiles") || "/tiles/{z}/{x}/{y}.png",
+          mapEl.getAttribute("data-tiles") || (window.APP_URL_PREFIX || "") + "/tiles/{z}/{x}/{y}.png",
           {
             maxZoom: 19,
             attribution: mapEl.getAttribute("data-attribution") || "© 2ГИС"

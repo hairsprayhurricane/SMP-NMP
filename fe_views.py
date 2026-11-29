@@ -22,7 +22,7 @@ import db
 from api_client import ApiError, NotFoundError
 from auth import permission_required
 
-bp = Blueprint("fe", __name__, url_prefix="/fe")
+bp = Blueprint("fe", __name__, url_prefix=config.URL_PREFIX + "/fe")
 
 PER_PAGE = 5
 SEARCH_FIELDS = ("name", "address", "phone")
@@ -786,7 +786,7 @@ def appointment_new(patient_id):
 # ---------------------------------------------------------------------------
 # Админ-панель (пользователи — из SQL-базы, вызовы — из API)
 # ---------------------------------------------------------------------------
-@bp.route("/admin")
+@bp.route(config.ADMIN_PATH)
 @permission_required("users.manage")
 def admin_panel():
     all_calls = _all_calls()
@@ -810,7 +810,7 @@ def admin_panel():
     return render_template("fe/admin.html", doctors=doctors, stats=stats, history=history)
 
 
-@bp.route("/admin/reset/<login>", methods=["POST"])
+@bp.route(config.ADMIN_PATH + "/reset/<login>", methods=["POST"])
 @permission_required("users.manage")
 def admin_reset(login):
     all_calls = _all_calls()
@@ -828,7 +828,7 @@ def admin_reset(login):
     return redirect(url_for("fe.admin_panel"))
 
 
-@bp.route("/admin/create_user", methods=["POST"])
+@bp.route(config.ADMIN_PATH + "/create_user", methods=["POST"])
 @permission_required("users.manage")
 def admin_create_user():
     login_ = (request.form.get("login") or "").strip().lower()
@@ -838,6 +838,15 @@ def admin_create_user():
 
     if not login_ or not password or not name:
         flash("Заполните все поля", "danger")
+        return redirect(url_for("fe.admin_panel"))
+    if (len(login_) > db.MAX_USERNAME_LEN
+            or len(name) > db.MAX_NAME_LEN
+            or len(password) > db.MAX_PASSWORD_LEN):
+        flash(
+            "Слишком длинные поля: логин — до %d, имя — до %d, пароль — до %d символов."
+            % (db.MAX_USERNAME_LEN, db.MAX_NAME_LEN, db.MAX_PASSWORD_LEN),
+            "danger",
+        )
         return redirect(url_for("fe.admin_panel"))
     # В БД фельдшеру соответствует роль paramedic.
     role_map = {"doctor": "paramedic", "admin": "admin"}
@@ -855,7 +864,7 @@ def admin_create_user():
     return redirect(url_for("fe.admin_panel"))
 
 
-@bp.route("/admin/map/call/<int:call_id>")
+@bp.route(config.ADMIN_PATH + "/map/call/<int:call_id>")
 @permission_required("users.manage")
 def admin_map_call(call_id):
     call, err = _load_call_safe(call_id)

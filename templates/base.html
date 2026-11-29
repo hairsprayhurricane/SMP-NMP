@@ -51,6 +51,7 @@
 </main>
 
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script>window.APP_URL_PREFIX = {{ url_prefix | tojson }};</script>
 <script src="{{ url_for('static', filename='js/sw-register.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>

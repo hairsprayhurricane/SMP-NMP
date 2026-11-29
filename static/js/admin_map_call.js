@@ -26,7 +26,7 @@
     minZoom: 10,
   }).setView([callLat, callLng], 13);
 
-  L.tileLayer(el.dataset.tiles || "/tiles/{z}/{x}/{y}.png", {
+  L.tileLayer(el.dataset.tiles || (window.APP_URL_PREFIX || "") + "/tiles/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution: el.dataset.attribution || "© 2ГИС",
   }).addTo(map);

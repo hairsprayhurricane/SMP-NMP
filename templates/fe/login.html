@@ -42,7 +42,7 @@
           <label class="form-label" for="auth-login">Логин</label>
           <input id="auth-login" type="text" name="username"
                  class="form-textarea auth-input"
-                 required autofocus
+                 maxlength="64" required autofocus
                  autocomplete="username"
                  spellcheck="false">
         </div>
@@ -52,7 +52,7 @@
           <div class="auth-password-wrap">
             <input id="auth-password" type="password" name="password"
                    class="form-textarea auth-input"
-                   required
+                   maxlength="128" required
                    autocomplete="current-password">
             <button type="button" id="auth-toggle-pass"
                     class="auth-password-toggle"

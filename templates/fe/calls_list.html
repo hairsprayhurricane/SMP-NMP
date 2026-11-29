@@ -22,10 +22,10 @@
       <p class="active-call-hero-address">{{ icon_pin() }} {{ my_active_call.address }}</p>
       <p class="active-call-hero-phone">{{ icon_phone() }} {{ my_active_call.patient_phone }}</p>
       <div class="active-call-hero-actions">
-        <a href="/fe/call/{{ my_active_call.id }}" class="btn btn-primary btn-block">
+        <a href="{{ url_for('fe.call_card', call_id=my_active_call.id) }}" class="btn btn-primary btn-block">
           Открыть вызов
         </a>
-        <a href="/fe/map/route/{{ my_active_call.id }}" class="btn btn-outline btn-block">
+        <a href="{{ url_for('fe.map_route', call_id=my_active_call.id) }}" class="btn btn-outline btn-block">
           Маршрут
         </a>
       </div>
@@ -74,12 +74,12 @@
         </button>
       {% endif %}
 
-      <a href="/fe/" id="refresh-btn" class="btn btn-outline">{{ icon_refresh() }} Обновить</a>
+      <a href="{{ url_for('fe.calls_list') }}" id="refresh-btn" class="btn btn-outline">{{ icon_refresh() }} Обновить</a>
     </div>
   </div>
 
   <div id="content-area" {% if current_user.role in ('admin', 'superadmin') and not list_on %}style="display:none;"{% endif %}>
-    <form method="GET" action="/fe/" class="search-form" id="search-form" onsubmit="return false;">
+    <form method="GET" action="{{ url_for('fe.calls_list') }}" class="search-form" id="search-form" onsubmit="return false;">
       <div class="search-input-wrap" id="search-input-wrap">
         <div id="phone-mask-view" class="phone-mask-view" hidden></div>
         <input id="calls-search" name="q" class="search-input"

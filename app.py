@@ -8,7 +8,7 @@
 Frontend (модуль fe_views.py, префикс /fe: список вызовов, карта, карточки).
 
 Запуск для разработки:  python app.py  (слушает только 127.0.0.1)
-Боевой запуск:          gunicorn -w 2 -b 0.0.0.0:8000 app:app
+Боевой запуск:          gunicorn -c gunicorn.conf.py -w 2 -b 0.0.0.0:8000 app:app
 
 Внешние подключения принимает только Gunicorn — встроенный сервер Flask
 привязан к 127.0.0.1 и доступен лишь с самой машины.
@@ -43,12 +43,13 @@ from werkzeug.exceptions import HTTPException
 
 import api_client as api
 import auth
+import boot_epoch
 import config
 import db
 import fe_views
 import maps
 from api_client import ApiError, NotFoundError
-from auth import permission_required
+from auth import login_required, permission_required
 
 log = logging.getLogger("smp.app")
 
@@ -84,7 +85,7 @@ def setup_logging():
 
 setup_logging()
 
-app = Flask(__name__)
+app = Flask(__name__, static_url_path=config.URL_PREFIX + "/static")
 app.config["SECRET_KEY"] = config.SECRET_KEY
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=config.SESSION_HOURS)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -173,7 +174,8 @@ def _precache_zooms():
     return (zmin, zmax) if zmin <= zmax else (zmax, zmin)
 
 
-@app.route("/tiles/manifest.json")
+@app.route(config.URL_PREFIX + "/tiles/manifest.json")
+@login_required
 def map_tile_manifest():
     """Список тайлов для service worker: что скачать в кэш браузера."""
     min_lat, min_lon, max_lat, max_lon = _precache_bbox()
@@ -184,7 +186,7 @@ def map_tile_manifest():
         x2, y2 = _latlon_to_tile(min_lat, max_lon, z)
         for x in range(x1, x2 + 1):
             for y in range(y1, y2 + 1):
-                tiles.append("/tiles/%d/%d/%d.png" % (z, x, y))
+                tiles.append(config.URL_PREFIX + "/tiles/%d/%d/%d.png" % (z, x, y))
     return jsonify({
         "tiles": tiles,
         "count": len(tiles),
@@ -194,7 +196,8 @@ def map_tile_manifest():
     })
 
 
-@app.route("/tiles/<int:z>/<int:x>/<int:y>.png")
+@app.route(config.URL_PREFIX + "/tiles/<int:z>/<int:x>/<int:y>.png")
+@login_required
 def map_tile(z, x, y):
     """Отдаёт тайл из диска, а при промахе скачивает и кладёт в кэш.
 
@@ -256,14 +259,19 @@ def map_tile(z, x, y):
     )
 
 
-@app.route("/sw.js")
+def _sw_body():
+    """Текст service worker с подставленным префиксом адресов приложения."""
+    with open(os.path.join(app.static_folder, "js", "sw.js"), encoding="utf-8") as fh:
+        return fh.read().replace("__APP_PREFIX__", config.URL_PREFIX)
+
+
+_SW_BODY = _sw_body()
+
+
+@app.route(config.URL_PREFIX + "/sw.js")
 def service_worker():
-    """Service worker отдаётся с корня, чтобы управлять и /, и /fe/."""
-    resp = send_from_directory(
-        os.path.join(app.static_folder, "js"),
-        "sw.js",
-        mimetype="application/javascript",
-    )
+    """Service worker с подставленным префиксом адресов (см. static/js/sw.js)."""
+    resp = Response(_SW_BODY, mimetype="application/javascript")
     resp.headers["Service-Worker-Allowed"] = "/"
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return resp
@@ -352,6 +360,7 @@ def inject_globals():
     perms = getattr(g, "perms", frozenset())
     leaflet_local = os.path.exists(os.path.join(app.static_folder, "vendor", "leaflet", "leaflet.js"))
     return {
+        "url_prefix": config.URL_PREFIX,
         "leaflet_local": leaflet_local,
         "csrf_token": _csrf_token,
         "current_user": getattr(g, "user", None),
@@ -382,7 +391,7 @@ def _audit(action, object_type=None, object_id=None):
 # ---------------------------------------------------------------------------
 # Экраны
 # ---------------------------------------------------------------------------
-@app.route("/")
+@app.route(config.URL_PREFIX + "/")
 @permission_required("calls.view")
 def index():
     calls, failed, read_only = [], False, False
@@ -405,7 +414,7 @@ def index():
     return render_template("index.html", calls=calls, failed=failed, read_only=read_only)
 
 
-@app.route("/call/<call_id>")
+@app.route(config.URL_PREFIX + "/call/<call_id>")
 @permission_required("calls.view")
 def call_detail(call_id):
     try:
@@ -435,7 +444,7 @@ def call_detail(call_id):
     )
 
 
-@app.route("/patient/<patient_id>")
+@app.route(config.URL_PREFIX + "/patient/<patient_id>")
 @permission_required("patients.view")
 def patient_detail(patient_id):
     call_id = request.args.get("call", "")
@@ -518,7 +527,7 @@ def _form_view(template, fields, required, send, success_url, success_msg, log_m
     return render_template(template, values=values, **ctx)
 
 
-@app.route("/call/<call_id>/case/new", methods=["GET", "POST"])
+@app.route(config.URL_PREFIX + "/call/<call_id>/case/new", methods=["GET", "POST"])
 @permission_required("cases.add")
 def case_new(call_id):
     return _form_view(
@@ -541,7 +550,7 @@ def case_new(call_id):
     )
 
 
-@app.route("/call/<call_id>/diary/new", methods=["GET", "POST"])
+@app.route(config.URL_PREFIX + "/call/<call_id>/diary/new", methods=["GET", "POST"])
 @permission_required("diaries.add")
 def diary_new(call_id):
     # Поле «автор» не редактируется пользователем: оно подставляется из учётной
@@ -580,7 +589,7 @@ def _validate_appointment(values):
     return None
 
 
-@app.route("/patient/<patient_id>/appointment/new", methods=["GET", "POST"])
+@app.route(config.URL_PREFIX + "/patient/<patient_id>/appointment/new", methods=["GET", "POST"])
 @permission_required("appointments.add")
 def appointment_new(patient_id):
     call_id = request.args.get("call", "")
@@ -604,7 +613,7 @@ def appointment_new(patient_id):
 # ---------------------------------------------------------------------------
 # Администрирование (только чтение): пользователи, роли и журнал действий
 # ---------------------------------------------------------------------------
-@app.route("/admin")
+@app.route(config.URL_PREFIX + "/admin")
 @permission_required("users.manage")
 def admin():
     conn = db.get_db()
@@ -632,5 +641,7 @@ def handle_unexpected(exc):
 
 
 if __name__ == "__main__":
+    if config.SESSION_INVALIDATE_ON_RESTART:
+        boot_epoch.rotate()  # новый старт сервера — прежние сессии закрываются
     # Только 127.0.0.1: наружу приложение отдаёт Gunicorn (см. docstring).
     app.run(host="127.0.0.1", port=int(os.getenv("PORT", "8000")), debug=False)

@@ -39,7 +39,7 @@
   }).setView(toLatLng, 13);
 
   // Тайлы 2ГИС через локальный кэширующий прокси.
-  L.tileLayer(mapEl.dataset.tiles || "/tiles/{z}/{x}/{y}.png", {
+  L.tileLayer(mapEl.dataset.tiles || (window.APP_URL_PREFIX || "") + "/tiles/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution: mapEl.dataset.attribution || "© 2ГИС",
   }).addTo(map);

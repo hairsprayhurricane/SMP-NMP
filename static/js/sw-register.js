@@ -30,7 +30,10 @@
     }
   });
 
-  navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
+  // Адрес service worker и его scope зависят от секретного префикса
+  // адресов приложения; его подставляет страница (base.html).
+  var prefix = window.APP_URL_PREFIX || "";
+  navigator.serviceWorker.register(prefix + "/sw.js", { scope: prefix + "/", updateViaCache: "none" })
     .then(function (registration) {
       function startPrecache() {
         var worker = registration.active || registration.waiting || registration.installing;

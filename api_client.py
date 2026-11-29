@@ -9,6 +9,7 @@
 логируются — там персональные и медицинские данные.
 """
 import logging
+from urllib.parse import quote
 
 import requests
 
@@ -128,6 +129,35 @@ def _as_dict(data):
     raise ApiError("Сервер вернул данные в неожиданном формате.")
 
 
+def _path_param(value, name):
+    """Идентификатор для пути URL: непустой и percent-экранированный.
+
+    call_id / patient_id / item_id попадают сюда из адресной строки нашего
+    приложения и могут содержать спецсимволы (в том числе «..», «/», «?»).
+    Экранирование не даёт им изменить адрес запроса к API.
+    """
+    text = str(value).strip()
+    if not text:
+        raise ApiError("Не указан идентификатор (%s)." % name)
+    return quote(text, safe="")
+
+
+_FALSY_STRINGS = {"", "false", "no", "0", "null", "none", "нет", "n", "f", "off"}
+
+
+def _truthy(value):
+    """Булево значение из ответа API: bool, число или строка.
+
+    Строки "false", "0", "нет" — это ложь. bool("false") ошибочно давал бы
+    True, из-за чего завершённый вызов мог выглядеть незавершённым.
+    """
+    if value is None or isinstance(value, bool):
+        return bool(value)
+    if isinstance(value, (int, float)):
+        return value != 0
+    return str(value).strip().lower() not in _FALSY_STRINGS
+
+
 def _coord(raw, keys, low, high):
     """Координата из raw (число или строка) или None, если её нет или она некорректна."""
     for key in keys:
@@ -164,7 +194,7 @@ def _norm_call(raw):
         "priority": _pick(raw, "priority"),
         "active_owner": _pick(raw, "active_owner") or None,
         "status_progress": _pick(raw, "status_progress") or None,
-        "is_completed": bool(raw.get("completed", raw.get("is_completed", False))),
+        "is_completed": _truthy(raw.get("completed", raw.get("is_completed", False))),
         "result": _pick(raw, "result") or None,
     }
 
@@ -218,7 +248,7 @@ def _norm_info(raw):
         "type": _pick(raw, "type"),
         "text": _pick(raw, "text"),
         "time": _pick(raw, "time"),
-        "incorrect": bool(raw.get("incorrect", False)),
+        "incorrect": _truthy(raw.get("incorrect", False)),
     }
 
 
@@ -247,32 +277,33 @@ def get_cached_calls():
 
 
 def get_call(call_id):
-    return _norm_call(_as_dict(_request("GET", EP_CALL.format(call_id=call_id))))
+    return _norm_call(_as_dict(_request("GET", EP_CALL.format(call_id=_path_param(call_id, "номер вызова")))))
 
 
 def get_patient(patient_id):
-    patient = _norm_patient(_as_dict(_request("GET", EP_PATIENT.format(patient_id=patient_id))))
-    secure_cache.store("patient:%s" % patient_id, patient)
+    pid = _path_param(patient_id, "номер пациента")
+    patient = _norm_patient(_as_dict(_request("GET", EP_PATIENT.format(patient_id=pid))))
+    secure_cache.store("patient:%s" % pid, patient)
     return patient
 
 
 def get_cached_patient(patient_id):
     """Последняя загруженная карточка пациента из кэша в ОЗУ: (данные, возраст_сек)."""
-    return secure_cache.fetch("patient:%s" % patient_id)
+    return secure_cache.fetch("patient:%s" % _path_param(patient_id, "номер пациента"))
 
 
 def get_cases(call_id):
-    data = _request("GET", EP_CASES.format(call_id=call_id))
+    data = _request("GET", EP_CASES.format(call_id=_path_param(call_id, "номер вызова")))
     return [_norm_case(r) for r in _as_list(data, "cases", "items") if isinstance(r, dict)]
 
 
 def get_diaries(call_id):
-    data = _request("GET", EP_DIARIES.format(call_id=call_id))
+    data = _request("GET", EP_DIARIES.format(call_id=_path_param(call_id, "номер вызова")))
     return [_norm_diary(r) for r in _as_list(data, "diaries", "items") if isinstance(r, dict)]
 
 
 def get_appointments(patient_id):
-    data = _request("GET", EP_APPOINTMENTS.format(patient_id=patient_id))
+    data = _request("GET", EP_APPOINTMENTS.format(patient_id=_path_param(patient_id, "номер пациента")))
     return [
         _norm_appointment(r)
         for r in _as_list(data, "appointments", "items")
@@ -281,44 +312,58 @@ def get_appointments(patient_id):
 
 
 def create_case(call_id, values):
-    return _request("POST", EP_CASES.format(call_id=call_id), values)
+    return _request("POST", EP_CASES.format(call_id=_path_param(call_id, "номер вызова")), values)
 
 
 def create_diary(call_id, values):
-    return _request("POST", EP_DIARIES.format(call_id=call_id), values)
+    return _request("POST", EP_DIARIES.format(call_id=_path_param(call_id, "номер вызова")), values)
 
 
 def create_appointment(patient_id, values):
-    return _request("POST", EP_APPOINTMENTS.format(patient_id=patient_id), values)
+    return _request("POST", EP_APPOINTMENTS.format(patient_id=_path_param(patient_id, "номер пациента")), values)
 
 
 # --- Управление состоянием вызова и записи интерфейса /fe -------------------
 def update_call(call_id, values):
     """Взятие/освобождение вызова, этап бригады, завершение (ложный/нормальный)."""
-    return _request("PATCH", EP_CALL.format(call_id=call_id), values)
+    return _request("PATCH", EP_CALL.format(call_id=_path_param(call_id, "номер вызова")), values)
 
 
 def get_call_info(call_id):
-    data = _request("GET", EP_CALL_INFO.format(call_id=call_id))
+    data = _request("GET", EP_CALL_INFO.format(call_id=_path_param(call_id, "номер вызова")))
     return [_norm_info(r) for r in _as_list(data, "items") if isinstance(r, dict)]
 
 
 def create_call_info(call_id, values):
-    return _request("POST", EP_CALL_INFO.format(call_id=call_id), values)
+    return _request("POST", EP_CALL_INFO.format(call_id=_path_param(call_id, "номер вызова")), values)
 
 
 def mark_call_info_incorrect(call_id, item_id):
-    return _request("POST", EP_CALL_INFO_MARK.format(call_id=call_id, item_id=item_id), {})
+    return _request(
+        "POST",
+        EP_CALL_INFO_MARK.format(
+            call_id=_path_param(call_id, "номер вызова"),
+            item_id=_path_param(item_id, "номер записи"),
+        ),
+        {},
+    )
 
 
 def get_call_problems(call_id):
-    data = _request("GET", EP_CALL_PROBLEMS.format(call_id=call_id))
+    data = _request("GET", EP_CALL_PROBLEMS.format(call_id=_path_param(call_id, "номер вызова")))
     return [_norm_info(r) for r in _as_list(data, "items") if isinstance(r, dict)]
 
 
 def create_call_problem(call_id, values):
-    return _request("POST", EP_CALL_PROBLEMS.format(call_id=call_id), values)
+    return _request("POST", EP_CALL_PROBLEMS.format(call_id=_path_param(call_id, "номер вызова")), values)
 
 
 def mark_call_problem_incorrect(call_id, item_id):
-    return _request("POST", EP_CALL_PROBLEM_MARK.format(call_id=call_id, item_id=item_id), {})
+    return _request(
+        "POST",
+        EP_CALL_PROBLEM_MARK.format(
+            call_id=_path_param(call_id, "номер вызова"),
+            item_id=_path_param(item_id, "номер записи"),
+        ),
+        {},
+    )

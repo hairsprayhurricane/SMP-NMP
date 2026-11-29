@@ -48,12 +48,34 @@ LOGIN_LOCK_MINUTES = int(_float("LOGIN_LOCK_MINUTES", 5))
 # «последнего известного» при обрыве связи. 0 = кэш выключен.
 CACHE_TTL_SECONDS = int(_float("CACHE_TTL_SECONDS", 120))
 
+# Секретный префикс всех адресов приложения: страницы живут под ним
+# (/login -> <префикс>/login, /fe/... -> <префикс>/fe/..., тайлы и статика тоже).
+# Посторонние и стандартные сканеры не видят даже страницу входа.
+# Пустая строка отключает префикс (адреса прежние).
+URL_PREFIX = os.getenv("APP_URL_PREFIX", "/sec-8f3a1c").strip()
+if URL_PREFIX and not URL_PREFIX.startswith("/"):
+    URL_PREFIX = "/" + URL_PREFIX
+URL_PREFIX = URL_PREFIX.rstrip("/")  # "" или "/что-то"
+
+# Путь админ-панели внутри интерфейса /fe (полный адрес:
+# <APP_URL_PREFIX>/fe<ADMIN_PATH>). Дефолт неочевидный; поменяйте в .env.
+ADMIN_PATH = os.getenv("ADMIN_PATH", "/adm-7d94e2").strip()
+if ADMIN_PATH and not ADMIN_PATH.startswith("/"):
+    ADMIN_PATH = "/" + ADMIN_PATH
+ADMIN_PATH = ADMIN_PATH.rstrip("/")
+if not ADMIN_PATH:
+    ADMIN_PATH = "/adm-7d94e2"
+
+# Закрывать сессии при перезапуске сервера (метка поколения в data/boot.epoch,
+# см. boot_epoch.py и gunicorn.conf.py). 0 — вход переживает рестарт.
+SESSION_INVALIDATE_ON_RESTART = os.getenv("SESSION_INVALIDATE_ON_RESTART", "1").strip().lower() not in ("0", "false", "no")
+
 # Карта (Leaflet). Тайлы отдаёт локальный прокси /tiles/... и кэширует на диск,
 # поэтому карта работает без интернета. Источник по умолчанию — 2ГИС
 # (российский сервис, обычная проекция Web Mercator).
 MAP_ENABLED = os.getenv("MAP_ENABLED", "1").strip().lower() not in ("0", "false", "no")
 # Адрес плиток для браузера. По умолчанию — наш прокси, а не внешний сайт.
-MAP_TILE_URL = os.getenv("MAP_TILE_URL", "/tiles/{z}/{x}/{y}.png").strip()
+MAP_TILE_URL = os.getenv("MAP_TILE_URL", URL_PREFIX + "/tiles/{z}/{x}/{y}.png").strip()
 MAP_ATTRIBUTION = os.getenv("MAP_ATTRIBUTION", "© 2ГИС").strip()
 MAP_ZOOM = int(_float("MAP_ZOOM", 16))
 # Откуда прокси скачивает тайлы. {x}, {y}, {z} подставляются только целыми

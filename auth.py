@@ -7,10 +7,12 @@ from urllib.parse import urlparse
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
+import boot_epoch
+import config
 import db
 
 log = logging.getLogger("smp.auth")
-bp = Blueprint("auth", __name__)
+bp = Blueprint("auth", __name__, url_prefix=config.URL_PREFIX)
 
 
 @bp.before_app_request
@@ -23,6 +25,14 @@ def load_user():
     uid = session.get("uid")
     if not uid:
         return
+    if config.SESSION_INVALIDATE_ON_RESTART:
+        epoch = boot_epoch.current()
+        if epoch and session.get("epoch") != epoch:
+            # Сессия выдана до текущего запуска сервера — вход закрываем
+            # (поколения меняются при каждом старте, см. boot_epoch.py).
+            log.info("Сессия из предыдущего запуска сервера закрыта")
+            session.clear()
+            return
     try:
         conn = db.get_db()
         user = db.get_user(conn, uid)
@@ -56,6 +66,12 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
+        if len(username) > db.MAX_USERNAME_LEN or len(password) > db.MAX_PASSWORD_LEN:
+            # Проверка до базы и до хеширования: сверхдлинный пароль иначе
+            # зря грузил бы CPU, а логин — журнал аудита.
+            db.audit(db.get_db(), "login.rejected", username=username[:db.MAX_USERNAME_LEN])
+            flash("Слишком длинный логин или пароль.", "danger")
+            return render_template("fe/login.html", next_url=next_url or "")
         conn = db.get_db()
         user = db.get_user_by_username(conn, username) if username else None
 
@@ -67,6 +83,7 @@ def login():
             if user and user["is_active"] and ok:
                 session.clear()  # новая сессия после входа
                 session["uid"] = user["id"]
+                session["epoch"] = boot_epoch.current()  # поколение этого запуска сервера
                 session.permanent = True
                 db.register_login_ok(conn, user["id"])
                 db.audit(conn, "login.ok", user=user)
@@ -107,3 +124,16 @@ def permission_required(code):
         return wrapped
 
     return decorator
+
+
+def login_required(view):
+    """Доступ только вошедшим (права не проверяются) — служебные адреса:
+    тайлы карты и манифест офлайн-кэша."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not g.user:
+            return redirect(url_for("auth.login", next=_current_path()))
+        return view(*args, **kwargs)
+
+    return wrapped

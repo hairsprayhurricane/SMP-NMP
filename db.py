@@ -21,6 +21,9 @@ log = logging.getLogger("smp.db")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 HASH_METHOD = "pbkdf2:sha256"  # доступен везде, в отличие от scrypt на старых системах
 MIN_PASSWORD_LEN = 8
+MAX_USERNAME_LEN = 64   # логин длиннее не принимается ни входом, ни созданием пользователя
+MAX_NAME_LEN = 120     # ФИО сотрудника
+MAX_PASSWORD_LEN = 128 # пароль длиннее не хешируем (иначе длинная строка зря грузила бы CPU)
 TS_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 # Для выравнивания времени проверки, когда такого логина нет
@@ -121,6 +124,8 @@ def get_permissions(conn, role_id):
 def _check_password(password):
     if len(password) < MIN_PASSWORD_LEN:
         raise ValueError("Пароль должен быть не короче %d символов." % MIN_PASSWORD_LEN)
+    if len(password) > MAX_PASSWORD_LEN:
+        raise ValueError("Пароль длиннее %d символов." % MAX_PASSWORD_LEN)
 
 
 def _role_id(conn, role_code):
@@ -134,6 +139,10 @@ def create_user(conn, username, full_name, password, role_code):
     username = username.strip().lower()
     if not username:
         raise ValueError("Логин не может быть пустым.")
+    if len(username) > MAX_USERNAME_LEN:
+        raise ValueError("Логин длиннее %d символов." % MAX_USERNAME_LEN)
+    if len(full_name.strip()) > MAX_NAME_LEN:
+        raise ValueError("ФИО длиннее %d символов." % MAX_NAME_LEN)
     _check_password(password)
     role_id = _role_id(conn, role_code)
     try:

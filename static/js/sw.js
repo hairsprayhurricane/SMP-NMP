@@ -1,15 +1,26 @@
 /* Офлайн-кэш приложения и карты 2ГИС.
-   Тайлы приходят с нашего /tiles/... (диск-кэш на сервере),
-   а этот service worker хранит их ещё и в браузере. */
-const VERSION = "smp-offline-v3";
+   Тайлы приходят с нашего <префикс>/tiles/... (диск-кэш на сервере),
+   а этот service worker хранит их ещё и в браузере.
+
+   ВАЖНО: строка __APP_PREFIX__ ниже заменяется сервером на реальный
+   секретный префикс адресов (маршрут sw.js в app.py). Файл отдаётся только
+   через этот маршрут, не как обычная статика. */
+const VERSION = "smp-offline-v8";
 const TILE_CACHE = VERSION + "-tiles";
 const STATIC_CACHE = VERSION + "-static";
 const DATA_CACHE = VERSION + "-data";
 
-const CORE_ASSETS = [
-  "/login",
-  "/fe/",
-  "/style.css",
+const PREFIX = "__APP_PREFIX__";
+
+/* Адрес приложения: PREFIX + "/login" и т.д. Статика лежит там же. */
+function APP(path) {
+  return PREFIX + path;
+}
+
+/* Страницы приложения (под префиксом). */
+const APP_PAGES = ["/login", "/fe/"];
+/* Статика тоже под префиксом (Flask static_url_path). */
+const STATIC_ASSETS = [
   "/static/css/base.css",
   "/static/css/auth.css",
   "/static/img/earth.jpg",
@@ -34,6 +45,8 @@ const CORE_ASSETS = [
   "/static/vendor/leaflet/images/layers-2x.png",
 ];
 
+const CORE_ASSETS = APP_PAGES.map(APP).concat(STATIC_ASSETS.map(APP));
+
 let mapPrecacheInFlight = null;
 
 self.addEventListener("install", (event) => {
@@ -45,7 +58,12 @@ self.addEventListener("install", (event) => {
         CORE_ASSETS.map(async (url) => {
           try {
             const res = await fetch(url, { cache: "reload" });
-            if (res.ok) await cache.put(url, res.clone());
+            if (res.ok) {
+              await cache.put(url, res);  // put сам дочитывает тело
+            } else {
+              // тело надо вычитать, иначе соединение останется занятым
+              await res.arrayBuffer().catch(() => {});
+            }
           } catch (e) {
             /* один_missing файл не должен ломать установку SW */
           }
@@ -75,16 +93,16 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === "/sw.js") return;
+  if (url.pathname === APP("/sw.js")) return;
 
   // Тайлы 2ГИС через локальный прокси: сначала кэш, потом сеть.
-  if (url.pathname.startsWith("/tiles/")) {
+  if (url.pathname.startsWith(APP("/tiles/"))) {
     event.respondWith(cacheFirst(req, TILE_CACHE));
     return;
   }
 
   // Данные точек карты: сеть с обновлением кэша, при потере сети — последняя копия.
-  if (url.pathname === "/fe/api/map_data") {
+  if (url.pathname === APP("/fe/api/map_data")) {
     event.respondWith(mapData(req));
     return;
   }
@@ -94,10 +112,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (
-    url.pathname.startsWith("/static/") ||
-    url.pathname === "/style.css"
-  ) {
+  if (url.pathname.startsWith(APP("/static/"))) {
     event.respondWith(staleWhileRevalidate(req, STATIC_CACHE));
   }
 });
@@ -137,7 +152,7 @@ async function mapData(request) {
     const exact = await cache.match(request);
     if (exact) return exact;
     const keys = await cache.keys();
-    const any = keys.find((k) => new URL(k.url).pathname === "/fe/api/map_data");
+    const any = keys.find((k) => new URL(k.url).pathname === APP("/fe/api/map_data"));
     if (any) {
       const fallback = await cache.match(any);
       if (fallback) return fallback;
@@ -155,7 +170,7 @@ async function navigation(request) {
   } catch (e) {
     const cache = await caches.open(STATIC_CACHE);
     const url = new URL(request.url);
-    const fallbackUrl = url.pathname.startsWith("/fe") ? "/fe/" : "/login";
+    const fallbackUrl = url.pathname.startsWith(APP("/fe")) ? APP("/fe/") : APP("/login");
     const page = (await cache.match(request)) || (await cache.match(fallbackUrl));
     if (page) return page;
     return new Response("Нет сети и нет сохранённой страницы", {
@@ -181,16 +196,24 @@ async function precacheMap(source) {
   }
 
   try {
-    const manifestRes = await fetch("/tiles/manifest.json", { cache: "no-store" });
-    if (!manifestRes.ok) throw new Error("manifest " + manifestRes.status);
+    // Манифест и тайлы требуют входа: куки прикладываем явно.
+    const manifestRes = await fetch(APP("/tiles/manifest.json"), {
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    if (!manifestRes.ok) {
+      await manifestRes.arrayBuffer().catch(() => {});  // не оставляем соединение висеть
+      throw new Error("manifest " + manifestRes.status);
+    }
     const manifest = await manifestRes.json();
 
+    const tileRoot = APP("/tiles/");
     const tileUrls = (manifest.tiles || []).map((u) =>
-      u.startsWith("/tiles/") ? u : "/tiles/" + u
+      u.startsWith(tileRoot) ? u : tileRoot + u
     );
     const dataUrls = [
-      "/fe/api/map_data?view=all",
-      "/fe/api/map_data?view=nearest",
+      APP("/fe/api/map_data?view=all"),
+      APP("/fe/api/map_data?view=nearest"),
     ];
     const all = tileUrls.map((u) => ({ url: u, cache: TILE_CACHE })).concat(
       dataUrls.map((u) => ({ url: u, cache: DATA_CACHE }))
@@ -210,7 +233,10 @@ async function precacheMap(source) {
           if (await cache.match(item.url)) return true;
           try {
             const res = await fetch(item.url, { credentials: "same-origin" });
-            if (!res.ok) return false;
+            if (!res.ok) {
+              await res.arrayBuffer().catch(() => {});  // не оставляем соединение висеть
+              return false;
+            }
             await cache.put(item.url, res.clone());
             return true;
           } catch (e) {
