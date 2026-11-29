@@ -1,6 +1,14 @@
 {% extends "fe/base.html" %}
 {% from "fe/_icons.html" import icon_pin, icon_phone, icon_ambulance, icon_map, icon_list, icon_target, icon_refresh, icon_route, icon_stethoscope, icon_chevron %}
 {% block title %}Список вызовов{% endblock %}
+{% block body_class %}is-home{% endblock %}
+
+{% block bg_video %}
+<video id="home-bg-video" class="bg-video" autoplay muted loop playsinline preload="metadata"
+       poster="{{ url_for('static', filename='video/home-bg.jpg') }}">
+  <source src="{{ url_for('static', filename='video/home-bg.mp4') }}" type="video/mp4">
+</video>
+{% endblock %}
 
 {% block css %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/calls_list.css') }}">
@@ -185,4 +193,27 @@
 {% block js %}
   <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
   <script src="{{ url_for('static', filename='js/calls_list.js') }}"></script>
+  <script>
+    (function () {
+      const video = document.getElementById("home-bg-video");
+      if (!video) return;
+      // Ролик ~38 секунд растягиваем примерно на 2 минуты (rate ~0.32)
+      const TARGET_RATE = 0.32;
+      function applyRate() {
+        try {
+          video.defaultPlaybackRate = TARGET_RATE;
+          video.playbackRate = TARGET_RATE;
+        } catch (e) {}
+      }
+      video.addEventListener("loadedmetadata", applyRate);
+      video.addEventListener("play", applyRate);
+      video.addEventListener("playing", applyRate);
+      video.addEventListener("ratechange", () => {
+        if (Math.abs(video.playbackRate - TARGET_RATE) > 0.001) {
+          applyRate();
+        }
+      });
+      applyRate();
+    })();
+  </script>
 {% endblock %}

@@ -168,6 +168,8 @@
     autoTheme: false,
     largeControls: false,
     highContrast: false,
+    homeBg: "video",
+    homeBgBrightness: 30,
   };
 
   let settings = loadSettings();
@@ -192,6 +194,13 @@
     return "gray";
   }
 
+  function setBackgroundVars(brightness) {
+    const intensity = brightness / 100;
+    const html = document.documentElement;
+    html.style.setProperty("--home-bg-intensity", intensity);
+    html.style.setProperty("--home-bg-overlay", 1 - intensity);
+  }
+
   function applySettings() {
     const html = document.documentElement;
     let theme = settings.theme;
@@ -201,6 +210,12 @@
     html.dataset.fontSize = settings.fontSize;
     html.dataset.largeControls = settings.largeControls ? "true" : "false";
     html.dataset.contrast = settings.highContrast ? "high" : "normal";
+    html.dataset.homebg = settings.homeBg || "video";
+
+    const brightness = typeof settings.homeBgBrightness === "number"
+      ? settings.homeBgBrightness
+      : 30;
+    setBackgroundVars(brightness);
 
     document.querySelectorAll("[data-theme-set]").forEach((b) => {
       const isActive = !settings.autoTheme && b.dataset.themeSet === settings.theme;
@@ -211,6 +226,12 @@
 
     document.querySelectorAll("[data-size-set]").forEach((b) => {
       const isActive = b.dataset.sizeSet === settings.fontSize;
+      b.classList.toggle("btn-active", isActive);
+      b.classList.toggle("btn-outline", !isActive);
+    });
+
+    document.querySelectorAll("[data-homebg-set]").forEach((b) => {
+      const isActive = b.dataset.homebgSet === (settings.homeBg || "video");
       b.classList.toggle("btn-active", isActive);
       b.classList.toggle("btn-outline", !isActive);
     });
@@ -230,6 +251,11 @@
       const row = secCb.closest(".settings-toggle");
       if (row) row.style.opacity = settings.clockVisible ? "1" : "0.45";
     }
+
+    const brightnessSlider = document.getElementById("set-homebg-brightness");
+    if (brightnessSlider) brightnessSlider.value = String(brightness);
+    const brightnessValue = document.getElementById("homebg-brightness-value");
+    if (brightnessValue) brightnessValue.textContent = String(brightness);
   }
 
   function setChecked(id, value) {
@@ -306,6 +332,26 @@
       applySettings();
     });
   });
+
+  document.querySelectorAll("[data-homebg-set]").forEach((b) => {
+    b.addEventListener("click", () => {
+      settings.homeBg = b.dataset.homebgSet;
+      saveSettings();
+      applySettings();
+    });
+  });
+
+  const brightnessSlider = document.getElementById("set-homebg-brightness");
+  if (brightnessSlider) {
+    brightnessSlider.addEventListener("input", (e) => {
+      const value = parseInt(e.target.value, 10);
+      settings.homeBgBrightness = isNaN(value) ? 30 : Math.max(0, Math.min(100, value));
+      saveSettings();
+      setBackgroundVars(settings.homeBgBrightness);
+      const brightnessValue = document.getElementById("homebg-brightness-value");
+      if (brightnessValue) brightnessValue.textContent = String(settings.homeBgBrightness);
+    });
+  }
 
   bindCheckbox("set-clock", "clockVisible");
   bindCheckbox("set-clock-seconds", "clockSeconds");

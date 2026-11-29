@@ -10,6 +10,9 @@
 }
 
 html {
+  --home-bg-intensity: 0.3;
+  --home-bg-overlay: 0.7;
+  --home-bg-overlay-rgb: 14, 18, 23;
   --bg: #14181d;
   --bg-card: #1b2027;
   --bg-elev: #212830;
@@ -43,6 +46,7 @@ html {
 }
 
 html[data-theme="light"] {
+  --home-bg-overlay-rgb: 233, 235, 238;
   --bg: #e9ebee;
   --bg-card: #ffffff;
   --bg-elev: #f3f5f7;
@@ -76,6 +80,7 @@ html[data-theme="light"] {
 }
 
 html[data-theme="gray"] {
+  --home-bg-overlay-rgb: 216, 220, 225;
   --bg: #d8dce1;
   --bg-card: #e9ecf0;
   --bg-elev: #f1f3f6;
@@ -166,6 +171,82 @@ body {
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+}
+
+/* Фон главной страницы */
+
+.bg-video {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.bg-photo {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("../video/home-bg.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: var(--home-bg-intensity, 0.3);
+  transition: opacity 0.2s ease;
+}
+
+body.is-home .bg-video {
+  opacity: var(--home-bg-intensity, 0.3);
+  transition: opacity 0.2s ease;
+}
+
+html[data-homebg="photo"] body.is-home .bg-video {
+  display: none !important;
+}
+
+html[data-homebg="photo"] body.is-home .bg-photo {
+  display: block !important;
+}
+
+body.is-home::before,
+body.is-home::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+body.is-home::before {
+  background: radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.15), transparent 50%);
+  opacity: var(--home-bg-overlay, 0.7);
+  transition: opacity 0.2s ease;
+}
+
+body.is-home::after {
+  background-color: rgba(var(--home-bg-overlay-rgb), var(--home-bg-overlay, 0.7));
+  transition: background-color 0.2s ease;
+}
+
+@media (max-width: 900px) {
+  .bg-video,
+  .bg-photo { display: none !important; }
+  body.is-home::before,
+  body.is-home::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-video,
+  .bg-photo { display: none !important; }
 }
 
 /* Штриховые иконки (_icons.html) */
@@ -557,6 +638,52 @@ body {
   flex-shrink: 0;
 }
 .settings-toggle-text { flex: 1; }
+
+.settings-slider-wrap { margin-top: 8px; }
+.settings-slider-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.settings-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+.settings-slider:hover { background: var(--border-strong); }
+.settings-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid var(--bg-card);
+  cursor: pointer;
+}
+.settings-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid var(--bg-card);
+  cursor: pointer;
+}
+.settings-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+.settings-slider:focus-visible { box-shadow: var(--focus-ring); }
 
 .settings-hint {
   font-size: 12px;

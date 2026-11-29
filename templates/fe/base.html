@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-theme="light">
+<html lang="ru" data-theme="light" data-homebg="video">
 <head>
   <meta charset="utf-8">
   <meta name="viewport"
@@ -20,10 +20,15 @@
           else if (mins >= 1260 || mins < 330) theme = 'dark';
           else theme = 'gray';
         }
-        document.documentElement.dataset.theme = theme;
-        if (s.fontSize) document.documentElement.dataset.fontSize = s.fontSize;
-        if (s.largeControls) document.documentElement.dataset.largeControls = 'true';
-        if (s.highContrast) document.documentElement.dataset.contrast = 'high';
+        var root = document.documentElement;
+        root.dataset.theme = theme;
+        if (s.fontSize) root.dataset.fontSize = s.fontSize;
+        if (s.largeControls) root.dataset.largeControls = 'true';
+        if (s.highContrast) root.dataset.contrast = 'high';
+        root.dataset.homebg = s.homeBg || 'video';
+        var brightness = typeof s.homeBgBrightness === 'number' ? s.homeBgBrightness : 30;
+        root.style.setProperty('--home-bg-intensity', brightness / 100);
+        root.style.setProperty('--home-bg-overlay', 1 - brightness / 100);
       } catch (e) {}
     })();
   </script>
@@ -31,7 +36,10 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
   {% block css %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
+  {% block bg_video %}{% endblock %}
+  <div class="bg-photo" aria-hidden="true"></div>
+
   <div class="app-scale">
     <header class="app-header">
       <div class="app-header-left">
@@ -139,6 +147,21 @@
         <button type="button" class="btn btn-outline" data-size-set="1.2">1.2x</button>
         <button type="button" class="btn btn-outline" data-size-set="1.5">1.5x</button>
         <button type="button" class="btn btn-outline" data-size-set="2">2x</button>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <span class="settings-label">Фон главной страницы</span>
+      <div class="settings-options">
+        <button type="button" class="btn btn-outline" data-homebg-set="video">Динамичное</button>
+        <button type="button" class="btn btn-outline" data-homebg-set="photo">Статичное изображение</button>
+      </div>
+      <div class="settings-slider-wrap">
+        <label class="settings-slider-label" for="set-homebg-brightness">
+          <span>Яркость</span>
+          <span><span id="homebg-brightness-value">30</span>%</span>
+        </label>
+        <input type="range" id="set-homebg-brightness" min="0" max="100" step="1" value="30" class="settings-slider">
       </div>
     </div>
 
