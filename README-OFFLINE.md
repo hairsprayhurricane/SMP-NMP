@@ -22,7 +22,7 @@ python mock_api.py          # терминал 1: заглушка API на 127.
 python app.py               # терминал 2: приложение на 127.0.0.1:8000
 ```
 
-Откройте `http://127.0.0.1:8000/login?next=%2Ffe%2F`, войдите как
+Откройте `http://127.0.0.1:8000/sec-8f3a1c/login?next=%2Fsec-8f3a1c%2Ffe%2F`, войдите как
 `doctor / demo12345`. Дайте странице 10–30 секунд: service worker
 предзагружит область Сочи (`MAP_PRECACHE_BBOX`) на зумах 11–13
 (≈ 412 плиток) и два набора точек карты (`view=all`, `view=nearest`).
