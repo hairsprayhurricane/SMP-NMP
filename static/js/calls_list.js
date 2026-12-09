@@ -20,7 +20,9 @@
   const listToggle  = document.getElementById("list-toggle-btn");
   const contentArea = document.getElementById("content-area");
   const mapEl       = document.getElementById("map");
-  const mapShell    = document.getElementById("map-shell");
+  const mapShell    = document.getElementById("map-shell");
+  const dateInput   = document.getElementById("calls-date");
+  const dateClear   = document.getElementById("calls-date-clear");
 
   const layerBtnAmbulances = document.getElementById("layer-btn-ambulances");
   const layerBtnCalls      = document.getElementById("layer-btn-calls");
@@ -231,6 +233,17 @@
     });
   }
 
+  if (dateInput) {
+    dateInput.addEventListener("change", () => runSearch(1));
+  }
+  if (dateClear) {
+    dateClear.addEventListener("click", () => {
+      if (dateInput) dateInput.value = "";
+      dateClear.hidden = true;
+      runSearch(1);
+    });
+  }
+
   let debounceTimer = null;
   let abortController = null;
 
@@ -243,7 +256,9 @@
     if (abortController) abortController.abort();
     abortController = new AbortController();
 
-    const params = new URLSearchParams({ q, field, page, view: currentView });
+    const params = new URLSearchParams({ q, field, page, view: currentView });
+    if (dateInput && dateInput.value) params.set("date", dateInput.value);
+    if (dateClear) dateClear.hidden = !(dateInput && dateInput.value);
 
     try {
       const res = await fetch(APP + "/fe/search?" + params.toString(), {

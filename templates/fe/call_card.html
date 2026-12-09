@@ -92,6 +92,18 @@
             class="btn btn-outline">
               Карточка пациента
           </a>
+          <a href="{{ url_for('fe.patient_search',
+                         lastName=(call.patient_name or '').split(' ')[0] if call.patient_name and call.patient_name != '—' else '',
+                         firstName=(call.patient_name or '').split(' ')[1] if call.patient_name and call.patient_name != '—' and ((call.patient_name or '').split(' ')|length) > 1 else '',
+                         patrName=(call.patient_name or '').split(' ')[2] if call.patient_name and call.patient_name != '—' and ((call.patient_name or '').split(' ')|length) > 2 else '') }}"
+            class="btn btn-outline">
+              Поиск пациента по базе
+          </a>
+          <form action="{{ url_for('fe.call_release', call_id=call.id) }}" method="POST"
+                onsubmit="return confirm('Отменить выезд по этому вызову? Вызов станет доступен другим.');">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline">Отменить выезд</button>
+          </form>
         </div>
       </section>
 
@@ -232,12 +244,27 @@
             class="btn btn-outline">
               Карточка пациента
           </a>
+          <a href="{{ url_for('fe.patient_search',
+                         lastName=(call.patient_name or '').split(' ')[0] if call.patient_name and call.patient_name != '—' else '',
+                         firstName=(call.patient_name or '').split(' ')[1] if call.patient_name and call.patient_name != '—' and ((call.patient_name or '').split(' ')|length) > 1 else '',
+                         patrName=(call.patient_name or '').split(' ')[2] if call.patient_name and call.patient_name != '—' and ((call.patient_name or '').split(' ')|length) > 2 else '') }}"
+            class="btn btn-outline">
+              Поиск пациента по базе
+          </a>
         </div>
       </section>
     {% else %}
       <section class="form-section">
         <div class="form-actions-row">
           <a href="{{ url_for('fe.patient_card', patient_id=call.patient_id) }}" class="btn btn-outline">Карточка пациента</a>
+          <a href="{{ url_for('fe.patient_search',
+                         lastName=(call.patient_name or '').split(' ')[0] if call.patient_name and call.patient_name != '—' else '',
+                         firstName=(call.patient_name or '').split(' ')[1] if call.patient_name and call.patient_name != '—' and ((call.patient_name or '').split(' ')|length) > 1 else '',
+                         patrName=(call.patient_name or '').split(' ')[2] if call.patient_name and call.patient_name != '—' and ((call.patient_name or '').split(' ')|length) > 2 else '') }}"
+            class="btn btn-outline">
+              Поиск пациента по базе
+          </a>
+
           {% if current_user.role in ('admin', 'superadmin') %}
             <a href="{{ url_for('fe.admin_map_call', call_id=call.id) }}" class="btn btn-outline">Показать на карте</a>
           {% endif %}

@@ -9,7 +9,7 @@
 логируются — там персональные и медицинские данные.
 """
 import logging
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import requests
 
@@ -28,6 +28,7 @@ EP_CALL_INFO_MARK = "/api/calls/{call_id}/info/{item_id}/mark_incorrect"
 EP_CALL_PROBLEMS = "/api/calls/{call_id}/problems"
 EP_CALL_PROBLEM_MARK = "/api/calls/{call_id}/problems/{item_id}/mark_incorrect"
 EP_PATIENT = "/api/patients/{patient_id}"
+EP_PATIENT_SEARCH = "/api/patients/search"
 EP_APPOINTMENTS = "/api/patients/{patient_id}/appointments"
 
 
@@ -285,6 +286,25 @@ def get_patient(patient_id):
     patient = _norm_patient(_as_dict(_request("GET", EP_PATIENT.format(patient_id=pid))))
     secure_cache.store("patient:%s" % pid, patient)
     return patient
+
+
+def search_patients(last_name="", first_name="", patr_name=""):
+    """Поиск пациента по базе (Фамилия/Имя/Отчество).
+
+    Соответствует методу search-client из документа «Интеграция НМП»: параметры
+    lastName/firstName/patrName, ответ — список пациентов. Если реальное API
+    называет поля иначе — правится только этот блок (см. INTEGRATION.md).
+    """
+    params = {}
+    if last_name:
+        params["lastName"] = last_name
+    if first_name:
+        params["firstName"] = first_name
+    if patr_name:
+        params["patrName"] = patr_name
+    query = ("?" + urlencode(params)) if params else ""
+    data = _request("GET", EP_PATIENT_SEARCH + query)
+    return [_norm_patient(r) for r in _as_list(data, "patients", "items", "result") if isinstance(r, dict)]
 
 
 def get_cached_patient(patient_id):

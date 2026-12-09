@@ -1,0 +1,60 @@
+{% extends "fe/base.html" %}
+{% from "fe/_icons.html" import icon_stethoscope %}
+{% block title %}Поиск пациента{% endblock %}
+
+{% block css %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/form.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/calls_list.css') }}">
+{% endblock %}
+
+{% block content %}
+  <div class="form-page">
+    <a href="{{ url_for('fe.calls_list') }}" class="btn btn-outline btn-back">← К списку вызовов</a>
+    <h1 class="page-title">Поиск пациента</h1>
+
+    <form method="GET" action="{{ url_for('fe.patient_search') }}" class="patient-search-form">
+      <div class="form-group">
+        <label class="form-label" for="ps-last">Фамилия</label>
+        <input id="ps-last" name="lastName" class="form-input" type="search"
+               value="{{ last_name }}" autocomplete="off" placeholder="Фамилия">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ps-first">Имя</label>
+        <input id="ps-first" name="firstName" class="form-input" type="search"
+               value="{{ first_name }}" autocomplete="off" placeholder="Имя">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ps-patr">Отчество</label>
+        <input id="ps-patr" name="patrName" class="form-input" type="search"
+               value="{{ patr_name }}" autocomplete="off" placeholder="Отчество">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Найти пациента</button>
+    </form>
+
+    {% if patients is not none %}
+      <section class="patient-search-results">
+        <h2 class="form-section-title">Результаты поиска{% if patients %} ({{ patients|length }}){% endif %}</h2>
+        {% for p in patients %}
+          <article class="call-card">
+            <a href="{{ url_for('fe.patient_card', patient_id=p.id) }}" class="call-card-link">
+              <div class="call-top">
+                <span class="call-number">{{ icon_stethoscope() }} Пациент № {{ p.id }}</span>
+              </div>
+              <h2 class="call-title">{{ p.full_name or '—' }}</h2>
+              <p class="call-address">{{ p.birth_date or 'дата рождения не указана' }}</p>
+              {% if p.phone %}<p class="call-phone">{{ p.phone }}</p>{% endif %}
+              {% if p.oms_policy %}<p class="call-address">Полис ОМС: {{ p.oms_policy }}</p>{% endif %}
+            </a>
+            <a href="{{ url_for('fe.patient_card', patient_id=p.id) }}" class="btn btn-outline btn-block">
+              Открыть карточку
+            </a>
+          </article>
+        {% else %}
+          <div class="notice notice-muted">
+            Пациенты не найдены. Проверьте ФИО или попробуйте ввести только фамилию.
+          </div>
+        {% endfor %}
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

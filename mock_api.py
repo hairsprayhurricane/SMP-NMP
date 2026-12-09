@@ -86,6 +86,31 @@ def patch_call(call_id):
     return jsonify(item)
 
 
+@app.get("/api/patients/search")
+def patients_search():
+    """Поиск пациента по базе: Фамилия/Имя/Отчество (search-client из документа НМП).
+
+    Совпадение по началу соответствующей части full_name, без учёта регистра.
+    """
+    last = (request.args.get("lastName") or "").strip().lower()
+    first = (request.args.get("firstName") or "").strip().lower()
+    patr = (request.args.get("patrName") or "").strip().lower()
+    items = []
+    for p in DATA["patients"]:
+        parts = (p.get("full_name") or "").split()
+        p_last = parts[0] if len(parts) > 0 else ""
+        p_first = parts[1] if len(parts) > 1 else ""
+        p_patr = parts[2] if len(parts) > 2 else ""
+        if last and not p_last.lower().startswith(last):
+            continue
+        if first and not p_first.lower().startswith(first):
+            continue
+        if patr and not p_patr.lower().startswith(patr):
+            continue
+        items.append(p)
+    return jsonify({"patients": items})
+
+
 @app.get("/api/patients/<patient_id>")
 def patient(patient_id):
     item = _find("patients", patient_id)

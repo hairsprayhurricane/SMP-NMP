@@ -208,6 +208,31 @@ def _my_active(all_calls):
     return next((c for c in all_calls if c.get("active_owner") == me), None)
 
 
+def _parse_date_param(text):
+    """Дата из параметра ?date= в ISO (из <input type=date>) или ДД.ММ.ГГГГ.
+    Возвращает 'ГГГГ-ММ-ДД' или None, если параметра нет/он некорректен.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return None
+    parsed = None
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            parsed = datetime.strptime(raw, fmt)
+            break
+        except ValueError:
+            continue
+    return parsed.strftime("%Y-%m-%d") if parsed else None
+
+
+def _filter_calls_date(calls, date_iso):
+    """Вызовы на выбранную дату (по дате приёма/создания из API)."""
+    return [
+        c for c in calls
+        if str(c.get("received_at") or c.get("created_at") or "")[:10] == date_iso
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Список и поиск вызовов
 # ---------------------------------------------------------------------------
@@ -224,33 +249,37 @@ def calls_list():
     list_on = request.args.get("list") == "on" or is_doctor
     accept_id = request.args.get("accept_id", type=int)
     focus_call = request.args.get("focus", type=int)
+    date = _parse_date_param(request.args.get("date"))
     if field not in SEARCH_FIELDS:
         field = "name"
 
     all_calls = _all_calls()
     my_active_raw = _my_active(all_calls)
 
+    # Дата из поиска: показываем вызовы только на выбранную дату.
+    shown_calls = _filter_calls_date(all_calls, date) if date else all_calls
+
     # Телефоны пациентов нужны: для страницы, поиска по телефону и активного вызова.
     need_patients = field == "phone" or bool(q and field == "phone") or my_active_raw is not None
-    patients = _patients_for(all_calls) if need_patients else {}
-    for c in all_calls:
+    patients = _patients_for(shown_calls if date else all_calls) if need_patients else {}
+    for c in shown_calls:
         c["patient_phone"] = (patients.get(str(c.get("patient_id") or "")) or {}).get("phone", "")
     my_active = enrich_call(my_active_raw) if my_active_raw else None
 
     if view == "nearest":
-        for c in all_calls:
+        for c in shown_calls:
             c["distance_km"] = enrich_call(c)["distance_km"]
-        page_calls, page, total_pages = _prepare(all_calls, q, field, view, page)
+        page_calls, page, total_pages = _prepare(shown_calls, q, field, view, page)
     else:
-        page_calls, page, total_pages = _prepare(all_calls, q, field, view, page)
+        page_calls, page, total_pages = _prepare(shown_calls, q, field, view, page)
 
     q_display = phone_mask_display("".join(ch for ch in q if ch.isdigit())) if field == "phone" and q else q
     page_calls = [enrich_call(c) for c in page_calls]
 
     return render_template(
         "fe/calls_list.html",
-        calls=page_calls, page=page, total_pages=total_pages, total=len(all_calls),
-        q=q, q_display=q_display, field=field, view=view,
+        calls=page_calls, page=page, total_pages=total_pages, total=len(shown_calls),
+        q=q, q_display=q_display, field=field, view=view, date=date,
         active_call_id=(my_active["id"] if my_active else None), my_active_call=my_active,
         map_on=map_on, list_on=list_on, accept_id=accept_id, focus_call=focus_call,
     )
@@ -263,22 +292,24 @@ def calls_search():
     q = (request.args.get("q") or "").strip()
     field = request.args.get("field") or "name"
     view = request.args.get("view") or "all"
+    date = _parse_date_param(request.args.get("date"))
     if field not in SEARCH_FIELDS:
         field = "name"
 
     all_calls = _all_calls()
+    shown_calls = _filter_calls_date(all_calls, date) if date else all_calls
     if field == "phone":
-        patients = _patients_for(all_calls)
-        for c in all_calls:
+        patients = _patients_for(shown_calls)
+        for c in shown_calls:
             c["patient_phone"] = (patients.get(str(c.get("patient_id") or "")) or {}).get("phone", "")
     my_active_raw = _my_active(all_calls)
-    page_calls, page, total_pages = _prepare(all_calls, q, field, view, page)
+    page_calls, page, total_pages = _prepare(shown_calls, q, field, view, page)
     q_display = phone_mask_display("".join(ch for ch in q if ch.isdigit())) if field == "phone" and q else q
     page_calls = [enrich_call(c) for c in page_calls]
 
     return render_template(
         "fe/_calls_results.html",
-        calls=page_calls, page=page, total_pages=total_pages, total=len(all_calls),
+        calls=page_calls, page=page, total_pages=total_pages, total=len(shown_calls),
         q=q, q_display=q_display, field=field, view=view,
         active_call_id=(my_active_raw or {}).get("id"),
     )
@@ -509,6 +540,29 @@ def call_false(call_id):
     return _finish_call(call_id, "false")
 
 
+@bp.route("/call/<int:call_id>/release", methods=["POST"])
+@permission_required("calls.manage")
+def call_release(call_id):
+    """«Отменить выезд»: снимает блокировку вызова с текущего сотрудника."""
+    call, err = _load_call_safe(call_id)
+    if err:
+        flash(*err)
+        return redirect(url_for("fe.calls_list"))
+    if call.get("is_completed"):
+        flash("Вызов уже завершён — снятие блокировки не требуется.", "warning")
+        return redirect(url_for("fe.call_card", call_id=call_id))
+    if call.get("active_owner") != g.user["username"]:
+        flash("Отменить выезд можно только по своему активному вызову.", "danger")
+        return redirect(url_for("fe.call_card", call_id=call_id))
+    try:
+        api.update_call(str(call_id), {"active_owner": None, "status_progress": None})
+    except ApiError as exc:
+        flash("Не удалось отменить выезд. " + exc.user_message, "danger")
+        return redirect(url_for("fe.call_card", call_id=call_id))
+    flash("Выезд по вызову #%s отменён — вызов снова свободен" % call_id, "success")
+    return redirect(url_for("fe.calls_list"))
+
+
 # ---------------------------------------------------------------------------
 # Формы записей по вызову
 # ---------------------------------------------------------------------------
@@ -673,6 +727,29 @@ def _fe_patient(patient):
         "phone": patient.get("phone"),
         "allergies": patient.get("allergies") or "Не указаны",
     }
+
+
+# ---------------------------------------------------------------------------
+# Поиск пациента по базе (документ «Интеграция НМП», п. 4)
+# ---------------------------------------------------------------------------
+@bp.route("/patients/search", methods=["GET"])
+@permission_required("patients.view")
+def patient_search():
+    last_name = (request.args.get("lastName") or "").strip()
+    first_name = (request.args.get("firstName") or "").strip()
+    patr_name = (request.args.get("patrName") or "").strip()
+    patients = None
+    if last_name or first_name or patr_name:
+        try:
+            patients = api.search_patients(last_name, first_name, patr_name)
+        except ApiError as exc:
+            flash("Не удалось выполнить поиск. " + exc.user_message, "danger")
+            patients = []
+    return render_template(
+        "fe/patient_search.html",
+        last_name=last_name, first_name=first_name, patr_name=patr_name,
+        patients=patients,
+    )
 
 
 @bp.route("/patient/<int:patient_id>")

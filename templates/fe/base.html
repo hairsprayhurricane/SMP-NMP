@@ -75,6 +75,10 @@
                 {% endif %}
               {% endif %}
 
+              <a class="app-user-dropdown-item" href="{{ url_for('fe.patient_search') }}">
+                Поиск пациента
+              </a>
+
               <a class="app-user-dropdown-item"
                  href="{{ doctor_portal_url or '#' }}"
                  target="_blank" rel="noopener noreferrer">

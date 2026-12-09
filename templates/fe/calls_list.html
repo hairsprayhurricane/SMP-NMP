@@ -114,6 +114,13 @@
 
       <input type="hidden" name="field" id="field-input" value="{{ field }}">
       <input type="hidden" name="view" id="view-input" value="{{ view }}">
+
+      <div class="search-date-wrap" title="Дата вызовов (пусто — все вызовы)">
+        <input type="date" id="calls-date" name="date" class="search-date-input"
+               value="{{ date or '' }}" aria-label="Дата вызовов">
+        <button type="button" id="calls-date-clear" class="btn btn-outline" title="Сбросить дату"
+                {% if not date %}hidden{% endif %}>×</button>
+      </div>
     </form>
 
     <div id="results" data-view="{{ view }}">

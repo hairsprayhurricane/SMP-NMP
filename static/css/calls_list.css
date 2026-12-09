@@ -27,6 +27,17 @@
 .hero-stat { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .search-form { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.search-date-wrap { display: flex; gap: 4px; align-items: center; }
+.search-date-input {
+  min-height: 36px; padding: 6px 10px; font-size: 14px; font-family: inherit;
+  background: var(--bg-card); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  transition: border-color var(--transition);
+}
+.search-date-input:focus {
+  outline: none; border-color: var(--primary);
+}
+#calls-date-clear { min-height: 36px; padding: 6px 12px; font-size: 16px; line-height: 1; }
 .search-input-wrap { position: relative; flex: 1 1 200px; display: flex; min-width: 0; }
 .search-input {
   flex: 1; min-height: 36px; padding: 6px 10px; font-size: 14px;
